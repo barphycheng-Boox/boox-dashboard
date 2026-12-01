@@ -1,0 +1,19 @@
+import json, urllib.request, urllib.parse, datetime, pathlib
+
+def get(url):
+    with urllib.request.urlopen(urllib.request.Request(url,headers={'User-Agent':'BOOX-dashboard/1.0'}),timeout=25) as r:return json.load(r)
+d={'updated':datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=8))).isoformat(timespec='minutes'),'papers':[],'quotes':[]}
+try:
+    base='https://eutils.ncbi.nlm.nih.gov/entrez/eutils/'
+    ids=get(base+'esearch.fcgi?'+urllib.parse.urlencode({'db':'pubmed','term':'Impella OR cardiogenic shock OR mechanical circulatory support','sort':'pub date','retmax':8,'retmode':'json'}))['esearchresult']['idlist']
+    if ids:
+        r=get(base+'esummary.fcgi?db=pubmed&retmode=json&id='+','.join(ids))['result']
+        d['papers']=[dict(id=i,title=r[i]['title'],journal=r[i]['source']+' | '+r[i]['pubdate']) for i in ids]
+except Exception as e:d['paper_error']='PubMed 暫時無法取得資料';print(type(e).__name__)
+for s in ['0050.TW','00901.TW','JNJ','^TWII','^GSPC','^IXIC']:
+    q={'symbol':s}
+    try:
+        r=get('https://query1.finance.yahoo.com/v8/finance/chart/'+urllib.parse.quote(s,safe='')+'?range=5d&interval=1d')['chart']['result'][0]['meta'];q.update(price=r['regularMarketPrice'],date=datetime.datetime.fromtimestamp(r['regularMarketTime'],datetime.timezone.utc).isoformat(timespec='minutes'))
+    except Exception as e:print(s,type(e).__name__)
+    d['quotes'].append(q)
+pathlib.Path('site/data.json').write_text(json.dumps(d,ensure_ascii=False))
